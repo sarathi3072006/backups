@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SRNMC AI Chat</title>
+<style>
+
+  body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background: transparent;
+  }
+
+  /* FAB button */
+  #fab {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #1d4ed8;
+    color: white;
+    font-size: 24px;
+    border: none;
+    cursor: pointer;
+    z-index: 9999;
+    animation: pulse 2s infinite;
+    transition: transform 0.2s;
+  }
+
+  #fab:hover {
+    transform: scale(1.1);
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 4px 15px rgba(29,78,216,0.5); }
+    50%       { box-shadow: 0 4px 25px rgba(29,78,216,0.9); }
+  }
+
+  /* Chat window */
+  #chat-win {
+    position: fixed;
+    bottom: 92px;
+    right: 24px;
+    width: 360px;
+    height: 520px;
+    background: #111827;
+    border: 1px solid #1e2d45;
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 9998;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(12px);
+    transition: opacity 0.25s, transform 0.25s;
+  }
+
+  #chat-win.open {
+    opacity: 1;
+    pointer-events: all;
+    transform: translateY(0);
+  }
+
+  /* Header */
+  #chat-header {
+    background: #1a2235;
+    border-bottom: 1px solid #1e2d45;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  #header-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #1d4ed8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  #header-name {
+    font-size: 14px;
+    font-weight: bold;
+    color: #e2e8f0;
+  }
+
+  #header-status {
+    font-size: 11px;
+    color: #22c55e;
+  }
+
+  #header-badge {
+    margin-left: auto;
+    font-size: 10px;
+    color: #64748b;
+    background: rgba(59,130,246,0.1);
+    border: 1px solid rgba(59,130,246,0.2);
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+
+  /* Messages area */
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Message row */
+  .msg {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    animation: pop 0.25s ease both;
+  }
+
+  .msg.user {
+    flex-direction: row-reverse;
+  }
+
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Avatar */
+  .avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #1d4ed8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .msg.user .avatar {
+    background: #1a2235;
+    border: 1px solid #1e2d45;
+  }
+
+  /* Bubble */
+  .bubble {
+    max-width: 78%;
+    padding: 9px 13px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+
+  .msg.bot .bubble {
+    background: #1a2235;
+    border: 1px solid #1e2d45;
+    color: #e2e8f0;
+    border-bottom-left-radius: 4px;
+  }
+
+  .msg.user .bubble {
+    background: #1d4ed8;
+    color: white;
+    border-bottom-right-radius: 4px;
+  }
+
+  .bubble strong { color: #06b6d4; }
+  .bubble ul { padding-left: 1em; margin-top: 4px; }
+  .bubble li { margin-bottom: 2px; }
+
+  /* Blinking cursor while typing */
+  .cursor {
+    display: inline-block;
+    width: 2px;
+    height: 13px;
+    background: #06b6d4;
+    margin-left: 2px;
+    vertical-align: middle;
+    animation: blink-cursor 0.6s infinite;
+  }
+
+  @keyframes blink-cursor {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0; }
+  }
+
+  .msg-time {
+    font-size: 10px;
+    color: #64748b;
+    margin-top: 3px;
+  }
+
+  /* Typing dots */
+  .typing-bubble {
+    background: #1a2235;
+    border: 1px solid #1e2d45;
+    border-radius: 14px;
+    border-bottom-left-radius: 4px;
+    padding: 12px 14px;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    animation: blink 1.2s infinite;
+  }
+
+  .dot:nth-child(1) { background: #3b82f6; }
+  .dot:nth-child(2) { background: #06b6d4; animation-delay: 0.2s; }
+  .dot:nth-child(3) { background: #a78bfa; animation-delay: 0.4s; }
+
+  @keyframes blink {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30%            { transform: translateY(-5px); opacity: 1; }
+  }
+
+  /* Chips */
+  #chips {
+    padding: 0 14px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .chip {
+    font-size: 11px;
+    color: #06b6d4;
+    background: rgba(6,182,212,0.08);
+    border: 1px solid rgba(6,182,212,0.25);
+    border-radius: 20px;
+    padding: 4px 11px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .chip:hover { background: rgba(6,182,212,0.2); }
+
+  /* Footer */
+  #chat-footer {
+    padding: 10px 12px 13px;
+    border-top: 1px solid #1e2d45;
+    background: #111827;
+    flex-shrink: 0;
+  }
+
+  #input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #1a2235;
+    border: 1px solid #1e2d45;
+    border-radius: 24px;
+    padding: 6px 6px 6px 14px;
+    transition: border-color 0.15s;
+  }
+
+  #input-row:focus-within {
+    border-color: #3b82f6;
+  }
+
+  #chat-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-size: 13px;
+    color: #e2e8f0;
+    resize: none;
+    max-height: 80px;
+    line-height: 1.5;
+    font-family: Arial, sans-serif;
+  }
+
+  #chat-input::placeholder { color: #64748b; }
+
+  #send-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #1d4ed8;
+    color: white;
+    font-size: 16px;
+    border: none;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.15s;
+  }
+
+  #send-btn:hover { transform: scale(1.08); }
+
+  #send-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  #foot-note {
+    font-size: 10px;
+    color: #64748b;
+    text-align: center;
+    margin-top: 7px;
+  }
+
+  @media (max-width: 420px) {
+    #chat-win { width: calc(100vw - 20px); right: 10px; }
+    #fab { right: 14px; }
+  }
+
+</style>
+</head>
+<body>
+
+<!-- FAB -->
+<button id="fab">💬</button>
+
+<!-- Chat Window -->
+<div id="chat-win">
+
+  <!-- Header -->
+  <div id="chat-header">
+    <div id="header-avatar">🤖</div>
+    <div>
+      <div id="header-name">SRNMC Assistant</div>
+      <div id="header-status">● Online</div>
+    </div>
+    <div id="header-badge">AI · RAG</div>
+  </div>
+
+  <!-- Messages -->
+  <div id="messages">
+    <div class="msg bot">
+      <div class="avatar">🤖</div>
+      <div>
+        <div class="bubble">👋 Hi! I'm the <strong>SRNMC AI Assistant</strong>. Ask me anything about SRNM College!</div>
+        <div class="msg-time" id="t0"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chips -->
+  <div id="chips">
+    <span class="chip" onclick="suggest('What courses are offered?')">Courses</span>
+    <span class="chip" onclick="suggest('Who are the faculty members?')">Faculty</span>
+    <span class="chip" onclick="suggest('What is the attendance policy?')">Attendance</span>
+    <span class="chip" onclick="suggest('Tell me about the college history')">History</span>
+  </div>
+
+  <!-- Footer -->
+  <div id="chat-footer">
+    <div id="input-row">
+      <textarea id="chat-input" rows="1" placeholder="Ask about SRNM College…"></textarea>
+      <button id="send-btn" disabled>➤</button>
+    </div>
+    <div id="foot-note">SRNMC · Powered by local AI · Sattur</div>
+  </div>
+
+</div>
+
+<script>
+
+  // ── Change this if backend URL changes ──
+  var BACKEND_URL = 'http://127.0.0.1:5000/chat';
+
+  var fab      = document.getElementById('fab');
+  var chatWin  = document.getElementById('chat-win');
+  var messages = document.getElementById('messages');
+  var input    = document.getElementById('chat-input');
+  var sendBtn  = document.getElementById('send-btn');
+  var chips    = document.getElementById('chips');
+
+  var isOpen = false;
+  var isBusy = false;
+
+  document.getElementById('t0').textContent = getTime();
+
+  // Open / close chat
+  fab.addEventListener('click', function() {
+    isOpen = !isOpen;
+    fab.textContent = isOpen ? '✕' : '💬';
+    chatWin.classList.toggle('open', isOpen);
+    if (isOpen) setTimeout(function() { input.focus(); }, 250);
+  });
+
+  // Enable send button when typing
+  input.addEventListener('input', function() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 80) + 'px';
+    sendBtn.disabled = input.value.trim() === '' || isBusy;
+  });
+
+  // Send on Enter key
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!sendBtn.disabled) sendMessage();
+    }
+  });
+
+  sendBtn.addEventListener('click', sendMessage);
+
+  // Get current time
+  function getTime() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // Click a chip
+  function suggest(text) {
+    input.value = text;
+    sendBtn.disabled = false;
+    chips.style.display = 'none';
+    sendMessage();
+  }
+
+  // Add a user message bubble instantly
+  function addUserMessage(html) {
+    var row = document.createElement('div');
+    row.className = 'msg user';
+
+    var avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = '👤';
+
+    var inner = document.createElement('div');
+
+    var bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = html;
+
+    var time = document.createElement('div');
+    time.className = 'msg-time';
+    time.textContent = getTime();
+
+    inner.appendChild(bubble);
+    inner.appendChild(time);
+    row.appendChild(avatar);
+    row.appendChild(inner);
+    messages.appendChild(row);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  // Add a bot message bubble and type it out letter by letter
+  function addBotMessage(text) {
+    var row = document.createElement('div');
+    row.className = 'msg bot';
+
+    var avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = '🤖';
+
+    var inner = document.createElement('div');
+
+    var bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    // Add blinking cursor
+    var cursor = document.createElement('span');
+    cursor.className = 'cursor';
+    bubble.appendChild(cursor);
+
+    var time = document.createElement('div');
+    time.className = 'msg-time';
+
+    inner.appendChild(bubble);
+    inner.appendChild(time);
+    row.appendChild(avatar);
+    row.appendChild(inner);
+    messages.appendChild(row);
+
+    // Type out letter by letter
+    var i = 0;
+    var speed = 25; // milliseconds per character (lower = faster)
+
+    function typeNext() {
+      if (i < text.length) {
+        // Insert next character before the cursor
+        bubble.insertBefore(document.createTextNode(text[i]), cursor);
+        i++;
+        messages.scrollTop = messages.scrollHeight;
+        setTimeout(typeNext, speed);
+      } else {
+        // Done typing — remove cursor and set final formatted HTML
+        bubble.removeChild(cursor);
+        bubble.innerHTML = formatText(text);
+        time.textContent = getTime();
+        messages.scrollTop = messages.scrollHeight;
+        isBusy = false;
+      }
+    }
+
+    typeNext();
+  }
+
+  // Show typing dots
+  function showTyping() {
+    var row = document.createElement('div');
+    row.className = 'msg bot';
+    row.id = 'typing';
+
+    var avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = '🤖';
+
+    var typingBubble = document.createElement('div');
+    typingBubble.className = 'typing-bubble';
+    typingBubble.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+
+    row.appendChild(avatar);
+    row.appendChild(typingBubble);
+    messages.appendChild(row);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  // Remove typing dots
+  function hideTyping() {
+    var el = document.getElementById('typing');
+    if (el) el.remove();
+  }
+
+  // Format text (bold and bullet points)
+  function formatText(text) {
+    text = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    var lines = text.split('\n');
+    var out = '';
+    var inList = false;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (line.startsWith('- ') || line.startsWith('• ')) {
+        if (!inList) { out += '<ul>'; inList = true; }
+        out += '<li>' + line.slice(2) + '</li>';
+      } else {
+        if (inList) { out += '</ul>'; inList = false; }
+        if (line) out += line + '<br>';
+      }
+    }
+    if (inList) out += '</ul>';
+    return out || text;
+  }
+
+  // Send message to backend
+  async function sendMessage() {
+    var text = input.value.trim();
+    if (!text || isBusy) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+    sendBtn.disabled = true;
+    chips.style.display = 'none';
+
+    addUserMessage(formatText(text));
+    showTyping();
+    isBusy = true;
+
+    try {
+      var res = await fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text })
+      });
+      var data = await res.json();
+      hideTyping();
+      // Type out the bot reply letter by letter
+      addBotMessage(data.response || data.error || 'Something went wrong.');
+    } catch (e) {
+      hideTyping();
+      addBotMessage('⚠️ Cannot connect to server.');
+    }
+  }
+
+</script>
+</body>
+</html>
